@@ -1,25 +1,77 @@
 # webhid-wheel
 
-Steering wheel, pedal and force feedback support for three.js and WebGL browser racing games, aimed at Fanatec and Logitech wheels in Chrome and Edge.
+Add Logitech and Fanatec steering wheels, pedals and force feedback to a three.js or WebGL browser racing game. No dependencies, works with any renderer or framework.
 
-**Status: early work, nothing to install yet.** So far this repo holds one page that checks whether a Fanatec base accepts force commands from the browser. It has been run against a simulated wheel only, not real hardware.
+**Status: early work, not on npm yet.** No wheel has been confirmed on real hardware with this package.
 
-## Fanatec force test
+## Use
 
-```bash
-python3 -m http.server 5178 --bind 127.0.0.1 --directory probe
+```js
+import { createWheel } from "webhid-wheel";
+
+const wheel = createWheel({ rotation: 540 }); // degrees the car's steering wheel turns, lock to lock
+
+setupButton.onclick = () => wheel.openSetup(); // guided setup, remembered for the next visit
+
+function frame() {
+  const input = wheel.read();
+  if (input.connected) {
+    car.steer = input.steer; //       -1 left .. 1 right
+    car.throttle = input.throttle; // 0 .. 1, and the same for brake and clutch
+    car.brake = input.brake;
+    if (input.pressed.has("shiftUp")) car.gear++;
+    if (input.pressed.has("shiftDown")) car.gear--;
+  } // else: your keyboard or gamepad controls
+
+  wheel.setForce(steeringTorque, onKerb ? 0.5 : 0); // -1 .. 1, + pushes right; then an optional vibration, 0 .. 1
+  requestAnimationFrame(frame);
+}
 ```
 
-Open http://localhost:5178 in Chrome or Edge and follow the steps on the page. Clamp the base down, set it to PC mode (red LED), and keep a hand near its power button.
+| | |
+| :-- | :-- |
+| `createWheel({ rotation, buttons })` | `buttons`: the actions the setup asks a wheel button for, `["shiftUp", "shiftDown"]` by default |
+| `wheel.openSetup()` | Call it from a click. Resolves when the player closes it |
+| `wheel.read()` | Once per frame. `lost` is true for the one frame a wheel was unplugged: pause the game |
+| `wheel.setForce(torque, vibration)` | Every frame while driving. It drops to zero by itself when the calls stop |
+| `wheel.setRotation(degrees)` | When the player changes car |
+| `wheel.stop()` | No force, now: pause menu, race over |
+| `wheel.status` | `connected`, `needsSetup` (offer the setup button), `forceFeedback`, `message` |
+| `wheel.diagnose()` | Text for a bug report |
+| `wheel.dispose()` | Lets go of the wheel |
 
-The command bytes come from the protocol used by the Linux driver [hid-fanatecff](https://github.com/gotzl/hid-fanatecff). No code was copied from it.
+## Requirements
 
-## Planned
+- Force feedback needs Chrome or Edge on a computer, on HTTPS or `localhost`. Other browsers may still give steering and pedals.
+- A game in an iframe needs `allow="hid; gamepad"` on it.
+- Fanatec bases must be in PC mode (red LED). Xbox Logitech wheels and the G923 for PlayStation need Logitech G HUB to switch them to PC mode.
 
-- A `createWheel()` API for steering, pedals, buttons and force feedback
-- Logitech and Thrustmaster drivers based on the MIT-licensed releases of [LibreCorsa](https://github.com/librecorsa/librecorsa)
-- A Fanatec driver, a guided setup screen and a three.js demo
+Force starts at 30 % of the wheel's strength, and the player's setting is the most it is ever sent.
 
-## License
+## Wheels
 
-MIT
+"Simulated only" means the commands match the Linux driver's, checked against a simulated wheel. No motor has confirmed them.
+
+| Wheel | Force feedback |
+| :-- | :-- |
+| Fanatec CSL DD, GT DD Pro, ClubSport DD, Podium DD1 / DD2, CSL Elite, ClubSport V2 / V2.5, CSR Elite | Simulated only |
+| Logitech G25, G27, G29, Driving Force GT, G920, G923 (Xbox and PlayStation) | Simulated only |
+| Thrustmaster T300RS, T-GT II, T248, TX, TS-XW, TS-PC | Simulated only; Windows may refuse the commands |
+| MOZA, Simucube, VRS and other bases with standard USB force feedback (HID PID) | Simulated only |
+| Logitech G PRO, Driving Force Pro and wheels not listed | Steering and pedals only |
+
+## Develop
+
+```bash
+npm install
+npm test
+npm run build
+```
+
+`probe/index.html` checks whether a Fanatec base takes force commands from the browser. Serve it with `python3 -m http.server 5178 --bind 127.0.0.1 --directory probe`, then open http://localhost:5178.
+
+## Credits and license
+
+MIT. The drivers and the input code come from [LibreCorsa](https://github.com/librecorsa/librecorsa) by KhazP, at commit `70b4bf7`, the last one released under the MIT License. This project is not affiliated with LibreCorsa or any wheel maker.
+
+Command bytes were taken as protocol facts from the Linux drivers [hid-fanatecff](https://github.com/gotzl/hid-fanatecff) and [new-lg4ff](https://github.com/berarma/new-lg4ff); no code was copied from them.

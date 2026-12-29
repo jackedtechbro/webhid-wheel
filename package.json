@@ -1,0 +1,54 @@
+{
+  "name": "webhid-wheel",
+  "version": "0.1.0",
+  "description": "Add Logitech and Fanatec steering wheel, pedals and force feedback to a three.js or WebGL browser racing game",
+  "keywords": [
+    "steering-wheel",
+    "racing-wheel",
+    "force-feedback",
+    "ffb",
+    "pedals",
+    "webhid",
+    "gamepad",
+    "threejs",
+    "three.js",
+    "webgl",
+    "racing-game",
+    "driving-game",
+    "logitech",
+    "g29",
+    "g920",
+    "g923",
+    "fanatec",
+    "thrustmaster",
+    "moza"
+  ],
+  "license": "MIT",
+  "author": "jackedtechbro",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jackedtechbro/webhid-wheel.git"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx test/webhid-ffb.test.ts && tsx test/wheel.test.ts",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
+  }
+}
