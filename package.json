@@ -38,7 +38,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "plugin/skills"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

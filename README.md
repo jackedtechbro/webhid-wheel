@@ -4,6 +4,14 @@ Add Logitech and Fanatec steering wheels, pedals and force feedback to a three.j
 
 **Status: early work, not on npm yet.** No wheel has been confirmed on real hardware with this package.
 
+## Install
+
+```bash
+npm install webhid-wheel
+```
+
+This works once the package is published. Until then, run `npm pack` in this repository and install the file it makes.
+
 ## Use
 
 ```js
@@ -11,7 +19,11 @@ import { createWheel } from "webhid-wheel";
 
 const wheel = createWheel({ rotation: 540 }); // degrees the car's steering wheel turns, lock to lock
 
-setupButton.onclick = () => wheel.openSetup(); // guided setup, remembered for the next visit
+setupButton.onclick = async () => {
+  pauseGame(); // while the setup is open, read() reports no wheel and setForce() does nothing
+  await wheel.openSetup(); // guided setup, remembered for the next visit
+  resumeGame();
+};
 
 function frame() {
   const input = wheel.read();
@@ -22,6 +34,7 @@ function frame() {
     if (input.pressed.has("shiftUp")) car.gear++;
     if (input.pressed.has("shiftDown")) car.gear--;
   } // else: your keyboard or gamepad controls
+  if (input.lost) pauseGame(); // the wheel was unplugged; its force has already stopped
 
   wheel.setForce(steeringTorque, onKerb ? 0.5 : 0); // -1 .. 1, + pushes right; then an optional vibration, 0 .. 1
   requestAnimationFrame(frame);
@@ -30,35 +43,40 @@ function frame() {
 
 | | |
 | :-- | :-- |
-| `createWheel({ rotation, buttons })` | `buttons`: the actions the setup asks a wheel button for, `["shiftUp", "shiftDown"]` by default |
+| `createWheel({ rotation, buttons })` | `rotation`: 90 to 2520, 540 by default. `buttons`: the actions the setup asks a wheel button for, `["shiftUp", "shiftDown"]` by default |
 | `wheel.openSetup()` | Call it from a click. Resolves when the player closes it |
-| `wheel.read()` | Once per frame. `lost` is true for the one frame a wheel was unplugged: pause the game |
-| `wheel.setForce(torque, vibration)` | Every frame while driving. It drops to zero by itself when the calls stop |
+| `wheel.read()` | Once per frame, paused or not, so a paddle pressed in a menu is not taken for a shift later. `lost` is true for the one frame a wheel was unplugged |
+| `wheel.setForce(torque, vibration)` | Every frame while driving. It drops to zero by itself 0.15 s after the calls stop |
 | `wheel.setRotation(degrees)` | When the player changes car |
 | `wheel.stop()` | No force, now: pause menu, race over |
-| `wheel.status` | `connected`, `needsSetup` (offer the setup button), `forceFeedback`, `message` |
+| `wheel.status` | `connected`, `needsSetup` (offer the setup button), `forceFeedback` (`ready`, `connecting`, `idle`, `unsupported` or `error`), `message` |
 | `wheel.diagnose()` | Text for a bug report |
 | `wheel.dispose()` | Lets go of the wheel |
 
 What to send as the force: a real wheel pulls back towards straight, so the torque is negative in a right turn. With tyre physics, use the front tyres' self-aligning torque divided by its largest value. Without, `-input.steer * Math.min(1, speed / 20) * 0.6` (speed in m/s) is a fair start.
 
+Browsers hide a wheel until it moves or a button on it is pressed, so a returning player may have to turn it before `connected` is true.
+
 ## Demo
+
+In [the repository](https://github.com/jackedtechbro/webhid-wheel), not in the npm package:
 
 ```bash
 npm install
 npm run demo
 ```
 
-A GT car on a 2 km circuit, for a wheel or the keyboard: WASD or arrows to drive, Shift / Ctrl for gears, Esc or P to pause, C for the cockpit. The wheel code is in [demo/main.js](demo/main.js); the tyre physics behind the force is in [demo/car.js](demo/car.js).
+A GT car on a 2 km circuit, for a wheel or the keyboard: WASD or arrows to drive, Shift / Ctrl for gears, Esc or P to pause, C for the cockpit. The wheel code is in [demo/main.js](https://github.com/jackedtechbro/webhid-wheel/blob/main/demo/main.js); the tyre physics behind the force is in [demo/car.js](https://github.com/jackedtechbro/webhid-wheel/blob/main/demo/car.js).
 
 ## For coding agents
 
-Follow [the step-by-step guide](plugin/skills/add-steering-wheel/SKILL.md). The parts that go wrong most often:
+Follow [the step-by-step guide](plugin/skills/add-steering-wheel/SKILL.md), which is also in the npm package. The parts that go wrong most often:
 
 - `openSetup()` must run inside a click, or the browser refuses to list devices.
 - Keep the game's existing controls for when `input.connected` is false.
 - Do not run the wheel's steering through the keyboard's smoothing or steering limits.
-- Call `setForce()` every frame and `stop()` on pause. Check the sign: negative in a right turn.
+- Call `setForce()` every frame and `stop()` on pause. Check the sign: negative in a right turn. In a game where + steering is left, the signs flip.
+- Pause the game while the setup is open.
 - Do not write your own axis mappings or HID commands.
 
 To have an agent add it to your game, paste this:
@@ -93,6 +111,8 @@ Force starts at 30 % of the wheel's strength, and the player's setting is the mo
 | Logitech G PRO, Driving Force Pro and wheels not listed | Steering and pedals only |
 
 ## Develop
+
+In the repository:
 
 ```bash
 npm test

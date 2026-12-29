@@ -69,7 +69,7 @@ export class Wheel {
   openSetup(): Promise<void> {
     if (this.disposed) return Promise.resolve();
     if (this.setup) return this.setup.done;
-    this.stop();
+    this.halt();
     const { done, close } = openSetupDialog({
       ffb: this.ffb,
       buttons: this.buttons,
@@ -84,7 +84,7 @@ export class Wheel {
     const setup = {
       close,
       done: done.then(() => {
-        this.stop();
+        this.halt();
         this.setup = null;
         // Set up never finished: hand the wheel back rather than leave it limp
         if (!this.settings) void this.ffb.dispose();
@@ -106,7 +106,7 @@ export class Wheel {
     // Two reads in one frame would see no movement: keep the speed until time has passed
     if (rim === null || before === null) this.rimSpeed = 0;
     else if (dtS > 0.001) this.rimSpeed = (rim - before) / dtS;
-    if (input.lost) this.stop();
+    if (input.lost) this.halt();
     return input;
   }
 
@@ -136,8 +136,12 @@ export class Wheel {
     this.rotation = deg;
   }
 
-  /** No force, now: pause menus, race over */
+  /** No force, now: pause menus, race over. The setup screen's force test is its own and goes on */
   stop(): void {
+    if (!this.setup) this.halt();
+  }
+
+  private halt(): void {
     this.endTest?.();
     this.player.stop();
     this.ffb.stop();
@@ -164,7 +168,7 @@ export class Wheel {
   /** Lets go of the wheel for good. The setup stays saved. */
   dispose(): Promise<void> {
     if (this.disposed) return Promise.resolve();
-    this.stop();
+    this.halt();
     this.disposed = true;
     this.setup?.close();
     if (typeof window !== "undefined") {
@@ -211,7 +215,7 @@ export class Wheel {
   };
 
   private onVisibility = () => {
-    if (document.hidden) this.stop();
+    if (document.hidden) this.halt();
   };
 }
 

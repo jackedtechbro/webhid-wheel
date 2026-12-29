@@ -79,7 +79,8 @@ export function openSetupDialog(host: SetupHost): { done: Promise<void>; close: 
   const note = (text: string) => {
     if ($("note").textContent !== text) $("note").textContent = text;
   };
-  for (const type of ["keydown", "keyup", "keypress"]) root.addEventListener(type, (e) => e.stopPropagation());
+  // Not keyup: a key the game saw go down before this opened must also be seen to come up
+  for (const type of ["keydown", "keypress"]) root.addEventListener(type, (e) => e.stopPropagation());
   document.exitPointerLock?.();
   document.body.append(root);
   dialog.showModal();

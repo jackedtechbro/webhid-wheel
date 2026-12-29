@@ -22,10 +22,14 @@ Use the `webhid-wheel` npm package. It covers steering, pedals, buttons, a guide
 4. Add a visible "Set up wheel" button. The browser's device list only opens from a click:
 
    ```js
-   button.onclick = () => wheel.openSetup();
+   button.onclick = async () => {
+     pause(); // the game gets no wheel input while the setup is open
+     await wheel.openSetup();
+     resume();
+   };
    ```
 
-5. Read it once per frame, beside the existing controls. Keep those: they are used whenever `connected` is false.
+5. Read it once per frame, also while paused, beside the existing controls. Keep those: they are used whenever `connected` is false.
 
    ```js
    const input = wheel.read();
@@ -39,7 +43,7 @@ Use the `webhid-wheel` npm package. It covers steering, pedals, buttons, a guide
    if (input.lost) pause(); // the wheel was unplugged
    ```
 
-   The input is already smooth: do not run it through the keyboard's steering ramp or a speed-sensitive steering limit.
+   Check which way the game steers: here + is right. The input is already smooth: do not run it through the keyboard's steering ramp or a speed-sensitive steering limit.
 6. Send a force every frame while the player drives with the wheel:
 
    ```js

@@ -350,6 +350,31 @@ test("createWheel: a second instance made right after dispose() gets the wheel",
   }
 });
 
+test("createWheel: the game calling stop() every paused frame does not end the setup screen's force test", async () => {
+  const b = fakeBrowser(JSON.stringify(SETTINGS));
+  try {
+    const wheel = createWheel();
+    await wait(20);
+    // The dialog needs a real page; this is the state it puts the wheel in
+    const inside = wheel as unknown as { setup: object | null; test(): Promise<void> };
+    inside.setup = { close: () => {}, done: Promise.resolve() };
+    void inside.test();
+    await wait(150);
+    b.levels();
+    wheel.stop();
+    await wait(60);
+    assert.ok(b.levels().some((l) => l !== 0), "still pulling");
+    b.doc.hidden = true;
+    b.doc.dispatchEvent(new Event("visibilitychange"));
+    await wait(40);
+    assert.equal(b.levels().at(-1), 0, "a hidden tab does end it");
+    inside.setup = null;
+    await wheel.dispose();
+  } finally {
+    b.restore();
+  }
+});
+
 test("createWheel: safe to call on a server; a wrong rotation is an error", async () => {
   const wheel = createWheel();
   assert.equal(wheel.status.connected, false);
