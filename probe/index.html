@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Fanatec force test</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  button { font: inherit; padding: .5rem .9rem; margin: .2rem .3rem .2rem 0; }
+  #stop { background: #b3261e; color: #fff; border: 0; border-radius: 6px; font-weight: 600; }
+  #status { font-weight: 600; min-height: 1.5em; }
+  pre { font-size: 12px; overflow: auto; max-height: 20rem; border: 1px solid #8886; padding: .7rem; }
+  li { margin: .8rem 0; }
+  #axes { white-space: pre-wrap; font: 13px ui-monospace, monospace; margin-top: .5rem; }
+</style>
+<h1>Fanatec force test</h1>
+<p><strong>Before you start:</strong> clamp the base down, set it to PC mode (red LED), close Fanatec software and other games, and keep a hand near the base's power button. Forces here are light and last one second.</p>
+<p id="status" role="status">Not connected.</p>
+<p><button id="stop">STOP force</button></p>
+<ol>
+  <li><button id="connect">Connect wheel</button><br>Pick the Fanatec entry in the browser's list.</li>
+  <li>Hold the rim loosely, then press each one:<br>
+    <label>Strength <select id="level"><option value="0.05">5%</option><option value="0.1">10%</option><option value="0.15">15%</option></select></label><br>
+    <button id="up" disabled>Pull A</button><button id="down" disabled>Pull B</button><br>
+    Start at 5% and only go up if you feel nothing.</li>
+  <li>If nothing moves even at 15%: <button id="wake" disabled>Send wake-up commands</button> then try step 2 again.</li>
+  <li>Which way did Pull A turn the rim?<br>
+    <button data-felt="left">Left</button><button data-felt="right">Right</button><button data-felt="nothing">Nothing</button></li>
+  <li>Turn the wheel, then press gas, brake and clutch one at a time. Name each as you press it:<br>
+    <button data-mark="steering turned right">I'm steering right</button><button data-mark="gas">I'm pressing gas</button><button data-mark="brake">I'm pressing brake</button><button data-mark="clutch">I'm pressing clutch</button>
+    <div id="axes"></div></li>
+  <li><button id="copy">Copy results</button> and paste them back to Claude.</li>
+</ol>
+<pre id="log" aria-label="Log"></pre>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const FANATEC = 0x0eb7, ZERO = 0x8000, TICK_MS = 10, PULL_MS = 1000;
+const hex = (n, w = 2) => n.toString(16).padStart(w, "0");
+const log = (s) => { $("log").textContent += s + "\n"; };
+const status = (s) => { $("status").textContent = s; log("# " + s); };
+log(navigator.userAgent);
+
+let out = null;      // { device, reportId }
+let timer = null;
+let writing = false;
+let writes = 0;
+
+const reportBytes = (r) => r.items.reduce((n, i) => n + i.reportSize * i.reportCount, 0) / 8;
+function* walk(cols, path = "") {
+  for (const c of cols) {
+    const here = `${path}/${hex(c.usagePage, 4)}:${hex(c.usage, 4)}`;
+    yield { c, here };
+    yield* walk(c.children ?? [], here);
+  }
+}
+
+const send = (bytes) => out.device.sendReport(out.reportId, new Uint8Array(bytes));
+// Constant force, slot 0: 16-bit little endian around 0x8000
+const force = (f) => {
+  const v = Math.max(0, Math.min(0xffff, Math.round(ZERO + f * 0x7fff)));
+  return [0x01, 0x08, v & 0xff, v >> 8, 0, 0, 0x01];
+};
+const STOP = [[0x03, 0x08, 0, 0, 0, 0, 0], [0xf3, 0, 0, 0, 0, 0, 0]];   // slot 0 off, then all slots off
+
+// Fires every command without awaiting: a closing page gets no second turn
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  if (!out?.device.opened) return Promise.resolve();
+  return Promise.all([force(0), ...STOP].map(send)).catch((e) => status(`STOP failed: ${e.message}. Turn the base off.`));
+}
+
+function pull(name, sign) {
+  if (timer) return;
+  const level = Number($("level").value), t0 = performance.now();
+  writes = 0;
+  status(`${name} at ${level * 100}%`);
+  timer = setInterval(async () => {
+    const t = (performance.now() - t0) / PULL_MS;
+    if (t >= 1) {
+      await stop();
+      status(`${name} finished, ${writes} writes accepted.`);
+      return;
+    }
+    if (writing) return;
+    writing = true;
+    try {
+      const bytes = force(sign * level * Math.min(1, t / 0.2, (1 - t) / 0.2));
+      await send(bytes);
+      if (++writes === 1) log(`first write: id ${out.reportId} [${bytes.map((b) => hex(b)).join(" ")}]`);
+    } catch (e) {
+      await stop();
+      status(`Write refused: ${e.name}: ${e.message}`);
+    } finally {
+      writing = false;
+    }
+  }, TICK_MS);
+}
+
+$("connect").onclick = async () => {
+  if (!navigator.hid) return status("This browser has no WebHID. Use Chrome or Edge on localhost.");
+  try {
+    const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: FANATEC }] });
+    if (!devices.length) return status("Nothing picked.");
+    await stop();
+    out = null;
+    const fits = [];
+    for (const device of devices) {
+      log(`\n${device.productName} ${hex(device.vendorId, 4)}:${hex(device.productId, 4)}`);
+      for (const { c, here } of walk(device.collections)) {
+        for (const kind of ["inputReports", "outputReports", "featureReports"])
+          for (const r of c[kind] ?? []) {
+            log(`  ${here} ${kind.replace("Reports", "")} id ${r.reportId}: ${reportBytes(r)} bytes`);
+            if (kind === "outputReports" && reportBytes(r) === 7) fits.push({ device, reportId: r.reportId });
+          }
+        if (c.usagePage === 0x0f) log(`  ${here} standard force feedback (PID) collection present`);
+      }
+    }
+    out = fits[0] ?? null;
+    for (const b of ["up", "down", "wake"]) $(b).disabled = !out;
+    if (!out) return status("Connected, but there is no 7-byte output report. Copy the results: this decides the plan.");
+    if (!out.device.opened) await out.device.open();
+    status(`Ready: ${out.device.productName}, output report id ${out.reportId}${fits.length > 1 ? ` (${fits.length} candidates)` : ""}.`);
+  } catch (e) {
+    status(`Connect failed: ${e.name}: ${e.message}`);
+  }
+};
+$("up").onclick = () => pull("Pull A (value above 8000)", 1);
+$("down").onclick = () => pull("Pull B (value below 8000)", -1);
+$("stop").onclick = () => stop().then(() => status("Stopped."));
+$("wake").onclick = async () => {
+  try {
+    for (const b of [0x01, 0x00, 0x04]) await send([0xf8, 0x09, 0x01, 0x06, 0xff, b, 0x00]);
+    await send([0xf5, 0, 0, 0, 0, 0, 0]);
+    await send([0xf8, 0x09, 0x01, 0x05, 0, 0, 0]);
+    status("Wake-up commands accepted.");
+  } catch (e) { status(`Wake-up refused: ${e.message}`); }
+};
+addEventListener("pagehide", stop);
+addEventListener("blur", () => timer && stop().then(() => status("Stopped: window lost focus.")));
+document.addEventListener("visibilitychange", () => document.hidden && stop());
+
+const pads = () => navigator.getGamepads().filter(Boolean);
+for (const b of document.querySelectorAll("[data-felt]")) b.onclick = () => status(`Pull A turned the rim: ${b.dataset.felt}`);
+for (const b of document.querySelectorAll("[data-mark]")) b.onclick = () => {
+  status(`Noted: ${b.dataset.mark}`);
+  for (const p of pads()) log(`  ${p.id} [${p.mapping || "no mapping"}] axes ${p.axes.map((a) => a.toFixed(2)).join(" ")} | buttons down ${p.buttons.flatMap((x, i) => (x.pressed ? i : [])).join(",") || "none"}`);
+};
+$("copy").onclick = () => navigator.clipboard.writeText($("log").textContent).then(() => status("Copied."), () => status("Copy blocked: select the log below and copy it."));
+(function draw() {
+  $("axes").textContent = pads().map((p) => `${p.id}: ${p.axes.map((a, i) => `${i}=${a.toFixed(2)}`).join("  ")}`).join("\n") || "No wheel seen yet: turn it or press a button.";
+  requestAnimationFrame(draw);
+})();
+</script>
+</html>
