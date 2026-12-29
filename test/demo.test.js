@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { autoShift, CAR, createCar, keyboardSteer, stepCar } from "../demo/car.js";
+import { shiftLights } from "../demo/instruments.js";
 import { BARRIER, createGround, HALF_WIDTH, length, locate, path } from "../demo/track.js";
 
 const flat = () => ({ grip: 1, rolling: 0.012, slopeX: 0, slopeZ: 0 });
@@ -65,6 +66,18 @@ test("car: steer right turns right, the wheel pulls back to centre, and goes lig
   const peak = Math.max(...torques);
   assert.ok(peak > 0.5 && peak < 1, `peak ${peak.toFixed(2)}`);
   assert.ok(torques.at(-1) < peak * 0.75, `light at full lock: ${torques.map((t) => t.toFixed(2))}`);
+});
+
+test("shift lights: dark while cruising, one more at a time, all flashing at the shift point", () => {
+  assert.equal(shiftLights(4000, 0, 9), 0);
+  let lit = 0;
+  for (let rpm = 5000; rpm < CAR.shiftRpm - 200; rpm += 20) {
+    const now = shiftLights(rpm, 0, 9);
+    assert.ok(now === lit || now === lit + 1, `${lit} then ${now} at ${rpm}`);
+    lit = now;
+  }
+  assert.ok(lit >= 8);
+  assert.deepEqual([shiftLights(CAR.shiftRpm, 0, 9), shiftLights(CAR.shiftRpm, 100, 9)], [9, 0]);
 });
 
 /** A driver who looks ahead, brakes for the corners and holds the middle of the road */

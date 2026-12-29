@@ -66,7 +66,7 @@ npm install
 npm run demo
 ```
 
-A GT car on a 2 km circuit, for a wheel or the keyboard: WASD or arrows to drive, Shift / Ctrl for gears, Esc or P to pause, C for the cockpit. The wheel code is in [demo/main.js](https://github.com/jackedtechbro/webhid-wheel/blob/main/demo/main.js); the tyre physics behind the force is in [demo/car.js](https://github.com/jackedtechbro/webhid-wheel/blob/main/demo/car.js).
+A GT car on a 2 km circuit, for a wheel or the keyboard: WASD or arrows to drive, Shift / Ctrl for gears, Esc or P to pause, C for the cockpit, H to hide the panels. The wheel code is in [demo/main.js](https://github.com/jackedtechbro/webhid-wheel/blob/main/demo/main.js); the tyre physics behind the force is in [demo/car.js](https://github.com/jackedtechbro/webhid-wheel/blob/main/demo/car.js).
 
 ## For coding agents
 

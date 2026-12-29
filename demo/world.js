@@ -1,6 +1,7 @@
 /** Everything you see: sky, hills, road, kerbs, barriers, trees and the car. All made in code, so there is nothing to download. */
 import * as THREE from "three";
 import { Sky } from "three/addons/objects/Sky.js";
+import { createCockpit } from "./cockpit.js";
 import { BARRIER, HALF_WIDTH, heightAt, KERB, length, path } from "./track.js";
 
 const COUNT = path.length;
@@ -358,7 +359,7 @@ function shell(sections, material, hideBehind = null) {
   return mesh;
 }
 
-export function createCarModel() {
+export function createCarModel(instruments, mirrorTexture) {
   const car = new THREE.Group();
   const body = new THREE.Group();
   car.add(body);
@@ -412,6 +413,43 @@ export function createCarModel() {
     body.add(pipe);
   }
 
+  // Doors, handles and the race number, a centimetre off the flat of the sides
+  const doorTexture = (nose) => canvasTexture(1024, 512, (g, w, h) => {
+    // Drawn with the nose on the left, turned round for the other side of the car
+    g.save();
+    if (nose === "right") g.transform(-1, 0, 0, 1, w, 0);
+    g.strokeStyle = "#1a0302";
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(150, 0);
+    g.bezierCurveTo(140, 200, 150, 380, 200, 470);
+    g.lineTo(820, 470);
+    g.bezierCurveTo(900, 380, 890, 200, 860, 0);
+    g.stroke();
+    g.fillStyle = "#1a0302";
+    g.beginPath();
+    g.roundRect(735, 60, 105, 26, 12);
+    g.fill();
+    g.restore();
+    g.fillStyle = "#f3f1ea";
+    g.beginPath();
+    g.arc(512, 262, 165, 0, 7);
+    g.fill();
+    g.fillStyle = "#121314";
+    g.font = "800 230px system-ui, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("27", 508, 274);
+  });
+  const sides = new THREE.Group();
+  for (const s of [1, -1]) {
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.5), new THREE.MeshStandardMaterial({ map: doorTexture(s > 0 ? "left" : "right"), transparent: true, roughness: 0.4 }));
+    door.position.set(0.938 * s, 0.53, -0.12);
+    door.rotation.y = (Math.PI / 2) * s;
+    sides.add(door);
+  }
+  body.add(sides);
+
   // Wheels, in dark arches
   const rubber = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.92 });
   const alloy = new THREE.MeshStandardMaterial({ color: 0xb4b7bb, metalness: 0.9, roughness: 0.32 });
@@ -444,33 +482,9 @@ export function createCarModel() {
     return { steer, spin, front: z > 0 };
   });
 
-  // Cockpit, shown from the driver's seat only. Left is +x
-  const cockpit = new THREE.Group();
-  cockpit.visible = false;
-  body.add(cockpit);
-  const trim = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.9 });
-  box(1.76, 0.62, 0.5, trim, 0, 0.55, 0.72, cockpit);
-  box(0.4, 0.09, 0.26, trim, 0.36, 0.89, 0.62, cockpit);
-  box(1.8, 0.04, 2.2, trim, 0, 0.3, -0.3, cockpit);
-  for (const x of [0.74, -0.74]) {
-    const pillar = box(0.05, 0.05, 0.95, trim, x, 1.09, 0.45, cockpit);
-    pillar.rotation.x = 0.5;
-    box(0.08, 0.56, 2, trim, x * 1.18, 0.6, -0.35, cockpit);
-  }
-  box(1.4, 0.05, 0.3, trim, 0, 1.3, -0.05, cockpit);
-  const column = new THREE.Group();
-  column.position.set(0.36, 0.87, 0.28);
-  column.rotation.x = 0.32;
-  const rim = new THREE.Group();
-  const grip = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.75 });
-  rim.add(new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.016, 12, 48), grip));
-  box(0.29, 0.035, 0.018, grip, 0, 0, 0, rim);
-  box(0.035, 0.15, 0.018, grip, 0, -0.075, 0, rim);
-  box(0.09, 0.07, 0.03, grip, 0, 0, -0.004, rim);
-  // The mark at the top shows how far it has turned
-  box(0.022, 0.036, 0.036, new THREE.MeshStandardMaterial({ color: 0xf2c230 }), 0, 0.155, 0, rim);
-  column.add(rim);
-  cockpit.add(column);
+  // Shown from the driver's seat only
+  const cockpit = createCockpit(instruments, mirrorTexture);
+  body.add(cockpit.object);
 
   const up = new THREE.Vector3();
   const forward = new THREE.Vector3();
@@ -494,12 +508,13 @@ export function createCarModel() {
         if (w.front) w.steer.rotation.y = state.steerAngle;
         w.spin.rotation.x = roll;
       }
-      rim.rotation.z = rimAngle;
+      cockpit.update(state, rimAngle);
       brakeLight.emissiveIntensity = braking ? 3 : 0.9;
     },
     inside(on) {
-      cockpit.visible = on;
+      cockpit.object.visible = on;
       cabin.visible = !on;
+      sides.visible = !on;
       hull.material[1].visible = !on;
     },
   };

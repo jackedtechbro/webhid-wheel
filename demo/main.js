@@ -1,7 +1,9 @@
 /** The game loop: reads the wheel or the keyboard, moves the car, sends the force back, draws. */
 import * as THREE from "three";
 import { createWheel } from "webhid-wheel";
-import { autoShift, CAR, createCar, keyboardSteer, shift, stepCar } from "./car.js";
+import { autoShift, createCar, keyboardSteer, shift, stepCar } from "./car.js";
+import { createMirror, EYES } from "./cockpit.js";
+import { createInstruments } from "./instruments.js";
 import { createSound } from "./sound.js";
 import { collide, createGround, heightAt, path } from "./track.js";
 import { createCarModel, createWorld, START } from "./world.js";
@@ -47,6 +49,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyC") camera.next();
   if (e.code === "KeyR") backToTrack();
   if (e.code === "KeyM") sound.toggle();
+  if (e.code === "KeyH") document.body.classList.toggle("clean");
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
 addEventListener("blur", () => keys.clear());
@@ -64,7 +67,9 @@ renderer.toneMappingExposure = 0.5;
 renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
 document.body.prepend(renderer.domElement);
 const world = createWorld(renderer);
-const model = createCarModel();
+const instruments = createInstruments($("dials"));
+const mirror = createMirror();
+const model = createCarModel(instruments, mirror.texture);
 world.scene.add(model.object);
 const sound = createSound();
 
@@ -84,6 +89,7 @@ function pause(on, why = "") {
   keys.clear();
   $("why").textContent = why;
   $("pause").hidden = !on;
+  document.body.classList.toggle("paused", on);
   if (on) {
     wheel.stop();
     $("resume").focus();
@@ -154,7 +160,7 @@ function update(dt) {
   const rim = (controls.steer * ROTATION) / 2;
   model.update(car, slopes, THREE.MathUtils.degToRad(rim), controls.brake > 0.05, dt);
   sound.update(car, controls.throttle, rough * rolling);
-  return { ...controls, rim };
+  return { ...controls, rim, shake: vibration };
 }
 
 // ---- 4. Laps ----
@@ -217,13 +223,21 @@ const camera = (() => {
   let mode = 0;
   let heading = car.heading;
   const target = new THREE.Vector3();
+  /** The driver's head: thrown about a little by braking, corners and bumps */
+  const head = new THREE.Vector3();
+  const push = new THREE.Vector3();
+  let look = 0;
   return {
     view,
+    get inside() {
+      return VIEWS[mode] === "cockpit";
+    },
     next() {
       mode = (mode + 1) % VIEWS.length;
-      model.inside(VIEWS[mode] === "cockpit");
+      model.inside(this.inside);
+      document.body.classList.toggle("cockpit", this.inside);
     },
-    update(dt) {
+    update(dt, shake) {
       const name = VIEWS[mode];
       const speed = Math.abs(car.vx);
       if (name === "chase") {
@@ -240,10 +254,17 @@ const camera = (() => {
         view.lookAt(target);
       } else {
         model.object.updateMatrixWorld(true);
-        const [px, py, pz] = name === "cockpit" ? [0.36, 1.09, -0.22] : [0, 1.02, 0.85];
-        view.position.copy(model.body.localToWorld(target.set(px, py, pz)));
+        const [px, py, pz] = name === "cockpit" ? EYES : [0, 1.02, 0.85];
+        const t = performance.now() / 1000;
+        const buzz = paused ? 0 : shake * 0.0035 + (speed / 80) ** 2 * 0.0009;
+        push.set(-car.ay * 0.0022, Math.abs(car.ax) * -0.0004, -car.ax * 0.0024).clampLength(0, 0.045);
+        head.lerp(push, Math.min(1, dt * 6));
+        // Eyes go into the corner before the car does
+        look += (car.steerAngle * 1.6 - look) * Math.min(1, dt * 4);
+        const [hx, hy, hz] = [px + head.x + Math.sin(t * 71) * buzz * 0.5, py + head.y + Math.sin(t * 97) * buzz, pz + head.z];
+        view.position.copy(model.body.localToWorld(target.set(hx, hy, hz)));
         view.up.set(0, 1, 0).applyQuaternion(model.object.quaternion);
-        view.lookAt(model.body.localToWorld(target.set(px * 0.8, py - 0.06 * 10 * 0.35, pz + 10)));
+        view.lookAt(model.body.localToWorld(target.set(px * 0.8 + look, py - 0.55, pz + 10)));
         heading = car.heading;
       }
       view.fov = (name === "cockpit" ? 66 : 58) + Math.min(14, speed * 0.17);
@@ -279,12 +300,11 @@ const text = (id, value) => {
   if ($(id).textContent !== value) $(id).textContent = value;
 };
 
-function draw(c) {
+function draw(c, dt) {
+  instruments.draw(car, automatic, dt);
   text("speed", String(Math.round(Math.abs(car.vx) * 3.6)));
   text("gear", car.gear < 0 ? "R" : car.gear === 0 ? "N" : String(car.gear));
-  text("box", automatic ? "Automatic gears" : "Manual gears");
-  scaleX("revs", Math.min(1, car.rpm / CAR.limitRpm));
-  $("revs").classList.toggle("shift", car.rpm > CAR.shiftRpm - 400);
+  text("box", automatic ? "automatic" : "manual");
   $("rim").style.rotate = `${c.rim}deg`;
   text("angle", `${Math.round(c.rim)}°`);
   scaleY("clutch", c.clutch);
@@ -325,8 +345,9 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (!paused && !settingUp) controls = update(dt);
-  camera.update(dt);
+  camera.update(dt, controls.shake);
   world.follow(model.object.position);
-  draw(controls);
+  draw(controls, dt);
+  if (camera.inside) mirror.render(renderer, world.scene, model.object);
   renderer.render(world.scene, camera.view);
 });
