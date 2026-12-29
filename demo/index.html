@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>webhid-wheel demo: drive with a steering wheel or a keyboard</title>
+    <meta name="description" content="A three.js racing demo for Logitech and Fanatec steering wheels, pedals and force feedback in the browser, or a keyboard." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='none' stroke='%23c8230f' stroke-width='5'/><path d='M5 16h22M16 16v11' stroke='%23c8230f' stroke-width='4'/></svg>" />
+    <style>
+      :root { color-scheme: dark; --ink: #f3f2ee; --dim: #b8bcc0; --panel: rgb(16 19 23 / 0.72); --red: #e8412b; }
+      * { box-sizing: border-box; }
+      body { margin: 0; overflow: hidden; background: #9fb4c2; color: var(--ink); font: 14px/1.4 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+      canvas { display: block; }
+      .panel { position: fixed; padding: 12px 14px; border-radius: 10px; background: var(--panel); }
+      h1 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+      dl { display: grid; grid-template-columns: auto auto; gap: 2px 18px; margin: 0; }
+      dt { color: var(--dim); }
+      dd { margin: 0; text-align: right; }
+      #laps { top: 16px; left: 16px; }
+      #lap { font-size: 22px; font-weight: 600; }
+      #map { display: block; width: 150px; margin-top: 10px; }
+      #right { position: fixed; top: 16px; right: 16px; width: 250px; display: grid; gap: 10px; }
+      #right .panel { position: static; }
+      #device p { margin: 0 0 10px; color: var(--dim); }
+      button { font: inherit; font-weight: 600; padding: 7px 12px; border: 0; border-radius: 7px; color: #fff; background: #c7301b; cursor: pointer; }
+      button:hover { background: #dc3a23; }
+      button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+      #dash { bottom: 16px; left: 50%; translate: -50%; display: flex; align-items: flex-end; gap: 22px; padding: 12px 20px; white-space: nowrap; }
+      #speed { font-size: 46px; line-height: 1; font-weight: 700; min-width: 2.6ch; text-align: right; }
+      #gear { font-size: 46px; line-height: 1; font-weight: 700; min-width: 1ch; text-align: center; color: #f4c838; }
+      .unit { color: var(--dim); font-size: 12px; }
+      #revs { width: 190px; height: 12px; margin-bottom: 6px; border-radius: 3px; background: #ffffff22; overflow: hidden; }
+      #revs i { display: block; height: 100%; background: var(--ink); transform-origin: left; }
+      #revs.shift i { background: var(--red); }
+      #inputs { display: flex; gap: 14px; align-items: flex-end; }
+      #rim { display: block; width: 56px; height: 56px; }
+      #angle { display: inline-block; min-width: 5ch; }
+      .bar { width: 16px; height: 56px; border-radius: 3px; background: #ffffff22; display: flex; align-items: flex-end; overflow: hidden; }
+      .bar i { width: 100%; height: 100%; transform-origin: bottom; background: #67c26f; }
+      #brake i { background: var(--red); }
+      #clutch i { background: #6aa5ff; }
+      .meter { text-align: center; font-size: 12px; color: var(--dim); }
+      .meter > :first-child { margin: 0 auto 3px; }
+      #force { position: relative; width: 90px; height: 16px; border-radius: 3px; background: #ffffff22; overflow: hidden; }
+      #force i { position: absolute; inset: 0 auto 0 50%; width: 50%; background: #f4c838; transform-origin: left; }
+      #keys { color: var(--dim); }
+      kbd { color: var(--ink); font: inherit; font-weight: 600; }
+      #note { top: 90px; left: 50%; translate: -50%; font-size: 17px; font-weight: 600; }
+      #note:empty { display: none; }
+      #pause { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: rgb(8 10 13 / 0.55); }
+      #pause[hidden] { display: none; }
+      #pause h2 { margin: 0; font-size: 40px; line-height: 1; }
+      #pause p { margin: 0; }
+      #pause p:empty { display: none; }
+      #resume { padding: 10px 26px; font-size: 16px; }
+      @media (max-width: 900px) { #keys, #map, #inputs { display: none; } }
+    </style>
+  </head>
+  <body>
+    <section id="laps" class="panel" aria-label="Lap times">
+      <div id="lap">0:00.00</div>
+      <dl><dt>Last</dt><dd id="last">–</dd><dt>Best</dt><dd id="best">–</dd></dl>
+      <svg id="map" aria-hidden="true"><path fill="none" stroke="#f3f2eecc" stroke-linejoin="round" /><circle fill="#e8412b" /></svg>
+    </section>
+    <div id="right">
+    <section id="device" class="panel" aria-label="Controls in use">
+      <h1 id="source" role="status">Keyboard</h1>
+      <p id="detail">Plug in a steering wheel to use it here.</p>
+      <button id="setup">Set up wheel</button>
+    </section>
+    <section id="keys" class="panel" aria-label="Keys">
+      <dl>
+        <dt>Drive</dt><dd><kbd>WASD</kbd> or arrows</dd>
+        <dt>Shift up</dt><dd><kbd>Shift</kbd> or <kbd>E</kbd></dd>
+        <dt>Shift down</dt><dd><kbd>Ctrl</kbd> or <kbd>Q</kbd></dd>
+        <dt>Automatic gears</dt><dd><kbd>T</kbd></dd>
+        <dt>Camera</dt><dd><kbd>C</kbd></dd>
+        <dt>Back to track</dt><dd><kbd>R</kbd></dd>
+        <dt>Sound</dt><dd><kbd>M</kbd></dd>
+        <dt>Pause</dt><dd><kbd>Esc</kbd> or <kbd>P</kbd></dd>
+      </dl>
+    </section>
+    </div>
+    <section id="dash" class="panel" aria-label="Dashboard">
+      <div id="inputs">
+      <div class="meter"><svg id="rim" viewBox="-32 -32 64 64" fill="none" stroke="#f3f2ee" stroke-width="6"><circle r="26" /><path d="M-26 0H26M0 0V26" /><path d="M0 -30V-22" stroke="#f4c838" stroke-width="8" /></svg><span id="angle">0°</span></div>
+      <div class="meter"><div id="clutch" class="bar"><i></i></div>Clutch</div>
+      <div class="meter"><div id="brake" class="bar"><i></i></div>Brake</div>
+      <div class="meter"><div id="gas" class="bar"><i></i></div>Gas</div>
+      <div class="meter"><div id="force"><i></i></div>Steering force</div>
+      </div>
+      <div><span id="speed">0</span> <span class="unit">km/h</span></div>
+      <div id="gear">1</div>
+      <div><div id="revs"><i></i></div><span class="unit" id="box">Automatic gears</span></div>
+    </section>
+    <div id="note" class="panel" role="status"></div>
+    <div id="pause" role="dialog" aria-labelledby="paused" hidden>
+      <h2 id="paused">Paused</h2>
+      <p id="why"></p>
+      <button id="resume">Resume</button>
+    </div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

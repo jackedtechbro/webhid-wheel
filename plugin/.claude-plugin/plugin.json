@@ -1,0 +1,9 @@
+{
+  "name": "webhid-wheel",
+  "version": "0.1.0",
+  "description": "Adds Logitech and Fanatec steering wheel, pedal and force feedback support to three.js and WebGL racing games",
+  "author": { "name": "jackedtechbro" },
+  "repository": "https://github.com/jackedtechbro/webhid-wheel",
+  "license": "MIT",
+  "keywords": ["steering-wheel", "force-feedback", "racing-game", "threejs", "logitech", "fanatec"]
+}

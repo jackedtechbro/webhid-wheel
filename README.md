@@ -40,6 +40,38 @@ function frame() {
 | `wheel.diagnose()` | Text for a bug report |
 | `wheel.dispose()` | Lets go of the wheel |
 
+What to send as the force: a real wheel pulls back towards straight, so the torque is negative in a right turn. With tyre physics, use the front tyres' self-aligning torque divided by its largest value. Without, `-input.steer * Math.min(1, speed / 20) * 0.6` (speed in m/s) is a fair start.
+
+## Demo
+
+```bash
+npm install
+npm run demo
+```
+
+A GT car on a 2 km circuit, for a wheel or the keyboard: WASD or arrows to drive, Shift / Ctrl for gears, Esc or P to pause, C for the cockpit. The wheel code is in [demo/main.js](demo/main.js); the tyre physics behind the force is in [demo/car.js](demo/car.js).
+
+## For coding agents
+
+Follow [the step-by-step guide](plugin/skills/add-steering-wheel/SKILL.md). The parts that go wrong most often:
+
+- `openSetup()` must run inside a click, or the browser refuses to list devices.
+- Keep the game's existing controls for when `input.connected` is false.
+- Do not run the wheel's steering through the keyboard's smoothing or steering limits.
+- Call `setForce()` every frame and `stop()` on pause. Check the sign: negative in a right turn.
+- Do not write your own axis mappings or HID commands.
+
+To have an agent add it to your game, paste this:
+
+> Add steering wheel, pedal and force feedback support to this game with the npm package `webhid-wheel`. Read its README in node_modules first. Keep the keyboard controls working, add a "Set up wheel" button, and send the car's steering torque as the force.
+
+In Claude Code you can install the guide as a plugin:
+
+```bash
+claude plugin marketplace add jackedtechbro/webhid-wheel
+claude plugin install webhid-wheel@webhid-wheel
+```
+
 ## Requirements
 
 - Force feedback needs Chrome or Edge on a computer, on HTTPS or `localhost`. Other browsers may still give steering and pedals.
@@ -63,7 +95,6 @@ Force starts at 30 % of the wheel's strength, and the player's setting is the mo
 ## Develop
 
 ```bash
-npm install
 npm test
 npm run build
 ```

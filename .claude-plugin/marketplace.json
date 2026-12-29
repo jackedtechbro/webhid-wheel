@@ -1,0 +1,14 @@
+{
+  "name": "webhid-wheel",
+  "description": "Steering wheel, pedal and force feedback support for browser racing games",
+  "owner": {
+    "name": "jackedtechbro"
+  },
+  "plugins": [
+    {
+      "name": "webhid-wheel",
+      "source": "./plugin",
+      "description": "Adds steering wheel, pedal and force feedback support to browser racing games"
+    }
+  ]
+}

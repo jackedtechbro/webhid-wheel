@@ -43,12 +43,16 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "tsx test/webhid-ffb.test.ts && tsx test/wheel.test.ts",
-    "prepack": "npm run build"
+    "test": "tsx test/webhid-ffb.test.ts && tsx test/wheel.test.ts && node --test test/demo.test.js",
+    "prepack": "npm run build",
+    "demo": "vite -c demo/vite.config.js",
+    "demo:build": "vite build -c demo/vite.config.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "three": "^0.188.0",
     "tsx": "^4.23.18",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   }
 }

@@ -1,0 +1,28 @@
+# webhid-wheel
+
+> Add Logitech and Fanatec steering wheels, pedals and force feedback to a three.js or WebGL browser racing game. No dependencies, works with any renderer or framework. MIT.
+
+```js
+import { createWheel } from "webhid-wheel"; // npm install webhid-wheel, or https://esm.sh/webhid-wheel
+
+const wheel = createWheel({ rotation: 540 }); // degrees the car's steering wheel turns, lock to lock
+setupButton.onclick = () => wheel.openSetup(); // must be a click: opens the guided setup, remembered afterwards
+
+// every frame
+const input = wheel.read();
+if (input.connected) {
+  // steer -1 left .. 1 right; throttle, brake, clutch 0 .. 1; input.pressed.has("shiftUp" | "shiftDown")
+} // else keep the game's keyboard or gamepad controls
+wheel.setForce(torque, vibration); // torque -1 .. 1, + pushes right, so negative in a right turn; vibration 0 .. 1
+
+// pause menu, race over
+wheel.stop();
+```
+
+Force feedback needs Chrome or Edge on a computer, on HTTPS or localhost. In an iframe, set `allow="hid; gamepad"`.
+
+## Docs
+
+- [README](https://github.com/jackedtechbro/webhid-wheel/blob/main/README.md): the whole API, supported wheels and requirements
+- [Guide for coding agents](https://github.com/jackedtechbro/webhid-wheel/blob/main/plugin/skills/add-steering-wheel/SKILL.md): step by step, with what to send as the force
+- [Demo source](https://github.com/jackedtechbro/webhid-wheel/blob/main/demo/main.js): a three.js racing game using a wheel or the keyboard
