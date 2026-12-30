@@ -1,6 +1,6 @@
 {
   "name": "webhid-wheel",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Add Logitech and Fanatec steering wheel, pedals and force feedback to a three.js or WebGL browser racing game",
   "keywords": [
     "steering-wheel",
