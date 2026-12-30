@@ -45,7 +45,7 @@ Force feedback needs Chrome or Edge on HTTPS or `localhost`. The [guide](plugin/
 
 ## Demo
 
-Clone the repository, then `npm install` and `npm run demo`: a GT car on a 2 km circuit, for a wheel or the keyboard.
+**[Drive it in your browser](https://jackedtechbro.github.io/webhid-wheel/):** a GT car on a 2 km circuit, for a wheel or the keyboard. To run it yourself, clone the repository, then `npm install` and `npm run demo`.
 
 ## Contributing
 

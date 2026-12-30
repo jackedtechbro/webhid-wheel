@@ -22,6 +22,10 @@
       #right { position: fixed; top: 16px; right: 16px; width: 250px; display: grid; gap: 10px; }
       #right .panel { position: static; }
       #device p { margin: 0 0 10px; color: var(--dim); }
+      #device #project { margin: 10px 0 0; }
+      a { color: var(--ink); }
+      #touch { display: none; left: 16px; right: 16px; bottom: 16px; margin: 0; font-size: 16px; }
+      @media (hover: none) and (pointer: coarse) { #touch { display: block; } #dials { display: none; } }
       button { font: inherit; font-weight: 600; padding: 7px 12px; border: 0; border-radius: 7px; color: #fff; background: #c7301b; cursor: pointer; }
       button:hover { background: #dc3a23; }
       button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
@@ -64,6 +68,7 @@
       <h1 id="source" role="status">Keyboard</h1>
       <p id="detail">Plug in a steering wheel to use it here.</p>
       <button id="setup">Set up wheel</button>
+      <p id="project"><a href="https://github.com/jackedtechbro/webhid-wheel">Add this to your own game</a></p>
     </section>
     <section id="keys" class="panel" aria-label="Keys">
       <dl>
@@ -88,6 +93,7 @@
     </section>
     <canvas id="dials" role="img" aria-label="Speedometer and rev counter"></canvas>
     <p class="unseen"><span id="speed">0</span> km/h, gear <span id="gear">1</span>, <span id="box">automatic</span></p>
+    <p id="touch" class="panel">Open this on a computer to drive it, with a keyboard or a steering wheel.</p>
     <div id="note" class="panel" role="status"></div>
     <div id="pause" role="dialog" aria-labelledby="paused" hidden>
       <h2 id="paused">Paused</h2>
