@@ -2,15 +2,13 @@
 
 Add Logitech and Fanatec steering wheels, pedals and force feedback to a three.js or WebGL browser racing game. No dependencies, works with any renderer or framework.
 
-**Status: early work, not on npm yet.** No wheel has been confirmed on real hardware with this package.
+**Status: early release.** No wheel has been confirmed on real hardware with this package yet.
 
 ## Install
 
 ```bash
 npm install webhid-wheel
 ```
-
-This works once the package is published. Until then, run `npm pack` in this repository and install the file it makes.
 
 ## Use
 
@@ -98,16 +96,16 @@ claude plugin install webhid-wheel@webhid-wheel
 
 Force starts at 30 % of the wheel's strength, and the player's setting is the most it is ever sent.
 
-## Wheels
+## Planned supported devices
 
-"Simulated only" means the commands match the Linux driver's, checked against a simulated wheel. No motor has confirmed them.
+The code for these is written and checked against simulated wheels. None has been confirmed on real hardware yet.
 
-| Wheel | Force feedback |
+| Device | Force feedback |
 | :-- | :-- |
-| Fanatec CSL DD, GT DD Pro, ClubSport DD, Podium DD1 / DD2, CSL Elite, ClubSport V2 / V2.5, CSR Elite | Simulated only |
-| Logitech G25, G27, G29, Driving Force GT, G920, G923 (Xbox and PlayStation) | Simulated only |
-| Thrustmaster T300RS, T-GT II, T248, TX, TS-XW, TS-PC | Simulated only; Windows may refuse the commands |
-| MOZA, Simucube, VRS and other bases with standard USB force feedback (HID PID) | Simulated only |
+| Fanatec GT DD Pro, CSL DD, ClubSport DD, Podium DD1 / DD2, CSL Elite, ClubSport V2 / V2.5, CSR Elite | Planned |
+| Logitech G25, G27, G29, Driving Force GT, G920, G923 (Xbox and PlayStation) | Planned |
+| Thrustmaster T300RS, T-GT II, T248, TX, TS-XW, TS-PC | Planned; Windows may refuse the commands |
+| MOZA, Simucube, VRS and other bases with standard USB force feedback (HID PID) | Planned |
 | Logitech G PRO, Driving Force Pro and wheels not listed | Steering and pedals only |
 
 ## Develop
@@ -121,8 +119,17 @@ npm run build
 
 `probe/index.html` checks whether a Fanatec base takes force commands from the browser. Serve it with `python3 -m http.server 5178 --bind 127.0.0.1 --directory probe`, then open http://localhost:5178.
 
+To release, raise the version and push it to `main`. GitHub Actions runs the tests and publishes any version npm does not have yet:
+
+```bash
+npm version patch
+git push --follow-tags
+```
+
+`node demo/video/render.mjs` makes the project's video (macOS with Chrome).
+
 ## Credits and license
 
-MIT. The drivers and the input code come from [LibreCorsa](https://github.com/librecorsa/librecorsa) by KhazP, at commit `70b4bf7`, the last one released under the MIT License. This project is not affiliated with LibreCorsa or any wheel maker.
+MIT. The drivers and the input code come from [LibreCorsa](https://github.com/librecorsa/librecorsa) by KhazP, at commit `70b4bf7`, the last one released under the MIT License. This project is not affiliated with LibreCorsa or any wheel maker. The Six Seven Labs logo in `demo/video` is not covered by the MIT License.
 
 Command bytes were taken as protocol facts from the Linux drivers [hid-fanatecff](https://github.com/gotzl/hid-fanatecff) and [new-lg4ff](https://github.com/berarma/new-lg4ff); no code was copied from them.

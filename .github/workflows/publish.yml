@@ -1,0 +1,58 @@
+# Tests every push and pull request. On main, a version in package.json that npm does not have yet is published.
+# npm trusts this file by its name (Trusted Publisher in the package's settings), so there is no token. Do not rename it.
+name: Test and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run demo:build
+
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Two quick pushes must not both try the same version
+    concurrency: publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Is this version new?
+        id: check
+        run: |
+          version=$(node -p "require('./package.json').version")
+          on_npm() { curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$1"; }
+          package=$(on_npm webhid-wheel)
+          release=$(on_npm "webhid-wheel/$version")
+          case "$package $release" in
+            "200 404") echo "new=true" >> "$GITHUB_OUTPUT" ;;
+            "200 200") echo "::notice::$version is already on npm" ;;
+            "404 404") echo "::notice::Not on npm yet. npm needs the first version published by hand" ;;
+            *) echo "::error::npm answered $package for the package and $release for $version"; exit 1 ;;
+          esac
+      - if: steps.check.outputs.new
+        run: npm ci
+      - if: steps.check.outputs.new
+        run: npm publish
