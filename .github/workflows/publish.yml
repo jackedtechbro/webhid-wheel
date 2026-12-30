@@ -1,4 +1,5 @@
 # Tests every push and pull request. On main, a version in package.json that npm does not have yet is published.
+# To release: npm version patch && git push --follow-tags
 # npm trusts this file by its name (Trusted Publisher in the package's settings), so there is no token. Do not rename it.
 name: Test and publish
 
