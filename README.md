@@ -49,4 +49,4 @@ Clone the repository, then `npm install` and `npm run demo`: a GT car on a 2 km 
 
 ## License
 
-MIT. Built on wheel code from [LibreCorsa](https://github.com/librecorsa/librecorsa) by KhazP (commit `70b4bf7`, MIT), with protocol facts from [hid-fanatecff](https://github.com/gotzl/hid-fanatecff) and [new-lg4ff](https://github.com/berarma/new-lg4ff). Not affiliated with them or any wheel maker. The Six Seven Labs logo in `demo/video` is not covered by the license.
+MIT. Built on wheel code from [LibreCorsa](https://github.com/librecorsa/librecorsa) by KhazP (commit `70b4bf7`, MIT), with protocol facts from [hid-fanatecff](https://github.com/gotzl/hid-fanatecff) and [new-lg4ff](https://github.com/berarma/new-lg4ff). Not affiliated with them or any wheel maker.

@@ -3,5 +3,5 @@ dist/
 .DS_Store
 .claude/
 demo-dist/
-# 29 MB that every clone would download: made by demo/video/render.mjs
-demo/video/*.mp4
+# Marketing videos and the code that makes them: kept on this computer only
+demo/video/
