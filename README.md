@@ -47,6 +47,10 @@ Force feedback needs Chrome or Edge on HTTPS or `localhost`. The [guide](plugin/
 
 Clone the repository, then `npm install` and `npm run demo`: a GT car on a 2 km circuit, for a wheel or the keyboard.
 
+## Contributing
+
+Contributors are welcome, and you don't have to write code. The most useful thing is a real wheel: run the demo, then [open an issue](https://github.com/jackedtechbro/webhid-wheel/issues/new) with your wheel, your browser and what happened. Pull requests for fixes and new wheels are welcome too; `npm test` runs the checks.
+
 ## License
 
 MIT. Built on wheel code from [LibreCorsa](https://github.com/librecorsa/librecorsa) by KhazP (commit `70b4bf7`, MIT), with protocol facts from [hid-fanatecff](https://github.com/gotzl/hid-fanatecff) and [new-lg4ff](https://github.com/berarma/new-lg4ff). Not affiliated with them or any wheel maker.
